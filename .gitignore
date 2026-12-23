@@ -1,0 +1,11 @@
+# macOS folder junk
+.DS_Store
+
+# secrets never belong in the repo (there are none today; this is a safety net)
+.env
+
+# local Claude Code settings
+.claude/
+
+# my private build brief (job application context) - delete this line to publish it
+CLAUDE_CODE_PROMPT.md

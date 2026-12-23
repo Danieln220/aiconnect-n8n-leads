@@ -1,0 +1,49 @@
+{
+  "name": "AI Connect test - clinic tools",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "clinic-demo"
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "MCP Server Trigger"
+    },
+    {
+      "parameters": {
+        "name": "clinic_info",
+        "description": "Returns Riverside Dental's opening hours, prices and services. Call this for any question about the clinic. The input can be any short text.",
+        "jsCode": "// This is the whole tool. It returns fixed text for the test.\n// In the real demo this becomes a real lookup (Google Sheet, calendar...).\nreturn [\n  'Riverside Dental - clinic information',\n  'Opening hours: Monday to Friday 08:00-18:00. Saturday 09:00-13:00. Sunday closed.',\n  'Prices: check-up 45 USD, cleaning 70 USD, whitening 220 USD.',\n  'Services: check-ups, cleaning, fillings, whitening, emergency visits.'\n].join('\\n');"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        220
+      ],
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Clinic Info"
+    }
+  ],
+  "connections": {
+    "Clinic Info": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

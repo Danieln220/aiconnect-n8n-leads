@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Connect + n8n test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 60px auto; padding: 0 20px; line-height: 1.5; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; }
+  </style>
+
+  <!-- 1) The AI Connect script. It comes from a public CDN.
+          data-site-key is your public TensorPass key (safe to show in a page). -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js"
+          data-site-key="tpk_jbi_RHey6NH9PAnJNjqTDHG1" defer></script>
+</head>
+<body>
+  <h1>Riverside Dental (test page)</h1>
+  <p>This page only checks one thing: can the AI Connect chat use a tool that lives in n8n?</p>
+  <p>Open the chat in the corner and ask: <code>What are your opening hours on Saturday?</code></p>
+  <p>The right answer is <strong>09:00 to 13:00</strong>. The model can only know that by calling the n8n tool.</p>
+
+  <!-- 2) The chat itself.
+          mcp="/api/mcp" is where the chat looks for tools.
+          server.js forwards that address to the n8n workflow. -->
+  <aiconnect-chat
+    variant="popup"
+    mcp="/api/mcp"
+    system="You are the assistant of Riverside Dental. Always use the clinic tool to answer questions about hours, prices or services. Never guess.">
+  </aiconnect-chat>
+</body>
+</html>
