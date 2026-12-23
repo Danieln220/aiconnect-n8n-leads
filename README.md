@@ -6,7 +6,9 @@ n8n serves the tools, the page holds the conversation.
 - The four tools come from one n8n workflow, through n8n's MCP Server Trigger. n8n checks every field, saves the lead, scores it and alerts Slack.
 - A plain contact form sends the same lead down the same path.
 
-**Video walkthrough:** _link to be added_
+**Video walkthrough:**
+
+https://github.com/user-attachments/assets/5fc6a35e-0d12-4cb0-8166-9c0a4ce6bc85
 
 ## Two ways to run it
 
