@@ -284,7 +284,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        1320,
+        1540,
         420
       ],
       "parameters": {
@@ -307,7 +307,8 @@
             "preferred_contact": "={{ $json.lead.preferred_contact }}",
             "summary": "={{ $json.lead.summary }}",
             "source": "={{ $json.lead.source }}",
-            "website_findings": "={{ $json.lead.website_findings }}"
+            "website_findings": "={{ $json.lead.website_findings }}",
+            "lead_score": "={{ $json.lead.lead_score }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -410,6 +411,16 @@
               "type": "string",
               "canBeUsedToMatch": true,
               "removed": false
+            },
+            {
+              "id": "lead_score",
+              "displayName": "lead_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
             }
           ],
           "attemptToConvertTypes": false,
@@ -424,14 +435,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1540,
+        1760,
         420
       ],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "={{ $('Add site check').item.json.alert_html }}",
+        "text": "={{ $('Score lead and write alert').item.json.alert_html }}",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
@@ -453,7 +464,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1760,
+        1980,
         420
       ],
       "parameters": {
@@ -1027,7 +1038,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Add site check\n// Puts the result of the website check (if there was one) on the lead, then writes the\n// Telegram alert. The findings come from n8n's own table, not from the model, so the\n// salesperson reads what was really measured.\nconst { lead } = $('Validate lead').first().json;\nconst check = $input.first().json;   // the saved check for this website, or {} when there is none\n\nif (!lead.website) lead.website_findings = 'No website given';\nelse if (!check.id) lead.website_findings = 'Website was not checked';\nelse lead.website_findings = check.findings;\n\n// esc(): Telegram reads the alert as HTML, so the characters & < > typed by a visitor\n// (or found on their website) are swapped for safe versions. Without this, that text\n// could break or fake the alert.\nconst esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n// The Telegram message for the salesperson.\nconst alert_html = [\n  '🆕 <b>New lead from the website chat</b>',\n  '<b>Name:</b> ' + esc(lead.name),\n  '<b>Business:</b> ' + esc(lead.business_name),\n  '<b>Website:</b> ' + (lead.website ? esc(lead.website) : 'none given'),\n  '<b>Sells:</b> ' + esc(lead.what_they_sell),\n  '<b>Ad budget:</b> ' + lead.monthly_ad_budget + ' USD / month',\n  '<b>Goal:</b> ' + esc(lead.main_goal),\n  '<b>Contact:</b> ' + esc(lead.preferred_contact),\n  '<b>Site check:</b> ' + esc(lead.website_findings),\n  '',\n  '<i>' + esc(lead.summary) + '</i>',\n].join('\\n');\n\nreturn [{ json: { lead, alert_html } }];"
+        "jsCode": "// Add site check\n// Puts the result of the website check (if there was one) on the lead. The findings come from\n// n8n's own table, not from the model, so the salesperson reads what was really measured.\nconst { lead } = $('Validate lead').first().json;\nconst check = $input.first().json;   // the saved check for this website, or {} when there is none\n\nif (!lead.website) lead.website_findings = 'No website given';\nelse if (!check.id) lead.website_findings = 'Website was not checked';\nelse lead.website_findings = check.findings;\n\n// One plain fact for the scoring node: did the website open when we checked it?\nconst site_opened = Boolean(check.id && check.reachable);\n\nreturn [{ json: { lead, site_opened } }];"
       }
     },
     {
@@ -1297,6 +1308,20 @@
         "options": {}
       },
       "executeOnce": true
+    },
+    {
+      "id": "3149e014-2fee-47aa-b6f9-a833b03520b0",
+      "name": "Score lead and write alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Score lead and write alert\n// Gives the lead a score (hot, warm or cold) so the salesperson knows who to call first,\n// then writes the Telegram alert with the score on top.\n// The score is for the salesperson only. It is never sent back to the chat.\nconst { lead, site_opened } = $input.first().json;\n\n// ---- The scoring rules. Change the numbers here to change how leads are scored. ----\nconst NOT_A_FIT_BELOW = 1000;   // USD per month. Our FAQ says we are usually not a fit below this.\nconst BIG_BUDGET_FROM = 3000;   // USD per month.\nconst HOT_FROM = 3;             // points a lead needs to be hot\n\nconst budget = lead.monthly_ad_budget;\n// Tracking found = the website check saw a Meta pixel, Google Analytics or Tag Manager.\n// (website_findings is our own text, written by the Check website node, never by the visitor.)\nconst tracking_found = /(Meta pixel|Google Analytics|Google Tag Manager): found/.test(lead.website_findings);\n\nlet points = 0;\nconst reasons = [];   // why the lead got its points, in words the salesperson can read\nif (budget >= BIG_BUDGET_FROM) { points += 2; reasons.push('big budget'); }           // 2 points\nelse if (budget >= NOT_A_FIT_BELOW) { points += 1; reasons.push('workable budget'); }  // 1 point\nif (site_opened) { points += 1; reasons.push('website works'); }                       // 1 point\nif (tracking_found) { points += 1; reasons.push('tracking already installed'); }       // 1 point\n\n// Budget comes first: under the minimum a lead is cold, whatever else is true.\nlet score;\nlet why;\nif (budget < NOT_A_FIT_BELOW) { score = 'cold'; why = 'budget under ' + NOT_A_FIT_BELOW + ' USD'; }\nelse if (points >= HOT_FROM) { score = 'hot'; why = reasons.join(', '); }\nelse { score = 'warm'; why = reasons.join(', '); }\nlead.lead_score = score;\n\n// ---- The Telegram message for the salesperson ----\n// esc(): Telegram reads the alert as HTML, so the characters & < > typed by a visitor\n// (or found on their website) are swapped for safe versions. Without this, that text\n// could break or fake the alert.\nconst esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst LABEL = { hot: '🔥 HOT', warm: '🌤 WARM', cold: '🧊 COLD' };\n\nconst alert_html = [\n  '<b>' + LABEL[score] + ' lead</b> (' + why + ')',\n  'New lead from the website chat',\n  '',\n  '<b>Name:</b> ' + esc(lead.name),\n  '<b>Business:</b> ' + esc(lead.business_name),\n  '<b>Website:</b> ' + (lead.website ? esc(lead.website) : 'none given'),\n  '<b>Sells:</b> ' + esc(lead.what_they_sell),\n  '<b>Ad budget:</b> ' + lead.monthly_ad_budget + ' USD / month',\n  '<b>Goal:</b> ' + esc(lead.main_goal),\n  '<b>Contact:</b> ' + esc(lead.preferred_contact),\n  '<b>Site check:</b> ' + esc(lead.website_findings),\n  '',\n  '<i>' + esc(lead.summary) + '</i>',\n].join('\\n');\n\nreturn [{ json: { lead, alert_html } }];"
+      }
     }
   ],
   "connections": {
@@ -1511,17 +1536,6 @@
         ]
       ]
     },
-    "Add site check": {
-      "main": [
-        [
-          {
-            "node": "Save lead row",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Check website": {
       "main": [
         [
@@ -1556,6 +1570,28 @@
         [
           {
             "node": "Return site check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add site check": {
+      "main": [
+        [
+          {
+            "node": "Score lead and write alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score lead and write alert": {
+      "main": [
+        [
+          {
+            "node": "Save lead row",
             "type": "main",
             "index": 0
           }

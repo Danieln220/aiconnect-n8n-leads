@@ -19,7 +19,7 @@ index.html
   n8n  /mcp/agency-demo   (MCP Server Trigger)
         ├─ agency_info       read services, prices and FAQ from a data table
         ├─ check_website     safe download by server.js (port 4611) → findings
-        ├─ save_lead         validate → attach findings → insert row → Telegram alert
+        ├─ save_lead         validate → attach findings → score → insert row → Telegram alert
         └─ book_intro_call   validate slot → update row → Telegram alert
 ```
 
@@ -31,7 +31,7 @@ The page holds the conversation and pays nothing per answer. n8n holds the facts
 |---|---|---|
 | `agency_info` | none | Returns every row of the `ai_connect_demo_agency_info` table. The system prompt tells the model to quote prices only from this. |
 | `check_website` | a website address | Asks a local helper (`safe-fetch.js`) for the home page. The helper refuses anything that is not a normal public website. The node then reports seven things: Meta pixel, Google Analytics, Tag Manager, mobile viewport tag, page title, meta description and download time. The result is also stored in `ai_connect_demo_site_checks`. |
-| `save_lead` | name, business name, website (optional), what they sell, monthly ad budget (number), main goal, one contact, one-line summary | Checks types, lengths, contact format and website format. Saves a row in `ai_connect_demo_leads`, then sends the Telegram alert. Both carry the website findings, which n8n reads from its own table, not from the model. On bad input it saves nothing and tells the model which field to fix. |
+| `save_lead` | name, business name, website (optional), what they sell, monthly ad budget (number), main goal, one contact, one-line summary | Checks types, lengths, contact format and website format. Saves a row in `ai_connect_demo_leads`, then sends the Telegram alert. Both carry the website findings, which n8n reads from its own table, not from the model, and a lead score. On bad input it saves nothing and tells the model which field to fix. |
 | `book_intro_call` | the saved contact, a slot (optional) | Without a slot it returns the open slots. With a slot from that list it writes the slot on the lead's row and sends a second alert. |
 
 `check_website`, `save_lead` and `book_intro_call` are "Call n8n Sub-Workflow Tool" nodes with typed inputs (`$fromAI`), so the model receives a real JSON schema and sends structured fields, not one text blob.
@@ -110,6 +110,23 @@ I confirmed the third point in Chrome. A `fetch` from the page on port 4610 to n
 
 So a page on GitHub Pages with n8n on another host needs something in front of n8n: either a proxy on the page's own origin, which is what `server.js` does here, or a reverse proxy that adds `Access-Control-Expose-Headers: Mcp-Session-Id`. I have not run the AI Connect chat itself against n8n cross-origin; the above is what the headers and a plain `fetch` show.
 
+## Lead score
+
+Every saved lead gets a score, so the salesperson knows who to call first. It is the first line of the Telegram alert, with the reason, and it is saved in the `lead_score` column. The chat never sees it.
+
+| What n8n knows | Points |
+|---|---|
+| Budget of 3,000 USD a month or more | 2 |
+| Budget of 1,000 to 2,999 USD a month | 1 |
+| The website opened when it was checked | 1 |
+| The check found a Meta pixel, Google Analytics or Tag Manager | 1 |
+
+Three points or more is hot. Under 1,000 USD a month is cold whatever else is true, because the agency's own FAQ says that is usually not a fit. Everything else is warm. The numbers are three constants at the top of the `Score lead and write alert` node.
+
+```bash
+node test-lead-score.js   # 7 checks of the rules, no n8n needed
+```
+
 ## Letting a visitor point n8n at a URL
 
 `check_website` downloads an address that a stranger typed, from a machine inside my network. Without checks a visitor could aim it at `localhost`, the router or an internal tool, and read the answer back through the chat.
@@ -166,6 +183,7 @@ Everything a visitor types reaches n8n only as tool arguments.
 | `n8n-workflow.json` | The workflow export. Credentials by name only, chat id replaced with a placeholder. |
 | `data/` | The contents of the agency and leads data tables, as CSV. |
 | `test-tools.sh` | Eleven curl checks against the four tools, through the running page server. |
+| `test-lead-score.js` | Seven checks of the scoring rules, run on the node's code from `n8n-workflow.json`. |
 | `test-check-website.js` | Twenty checks of the download rules and the node's page analysis, on real local connections. |
 
 Demo site. Neon Otter is a fictional company.
