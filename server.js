@@ -1,4 +1,5 @@
-// server.js - a tiny local web server for the test. No packages to install.
+// server.js - a tiny local web server for the demo. No packages to install.
+// Start it with:  node server.js
 // It does two jobs:
 //   1) Serves index.html at http://localhost:4610
 //   2) Forwards /api/mcp to the n8n workflow (the MCP server)
@@ -12,10 +13,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 4610;                         // where the test page lives
+const PORT = process.env.PORT || 4610;     // where the page lives (PORT=4611 node server.js uses another port)
 const N8N_HOST = '127.0.0.1';              // n8n runs on this Mac
 const N8N_PORT = 5678;                     // n8n's port
-const N8N_MCP_PATH = '/mcp/clinic-demo';   // the path set in the MCP Server Trigger node
+const N8N_MCP_PATH = '/mcp/agency-demo';   // the path set in the MCP Server Trigger node
 
 const server = http.createServer((req, res) => {
   // ---- Job 2: forward anything under /api/mcp to n8n ----
@@ -44,8 +45,9 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // ---- Job 1: serve the test page ----
-  if (req.url === '/' || req.url.startsWith('/index.html')) {
+  // ---- Job 1: serve the page ----
+  const page = req.url.split('?')[0];   // the address without anything after "?" (so /?utm=x still works)
+  if (page === '/' || page === '/index.html') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);
     return;
@@ -56,6 +58,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Test page:  http://localhost:${PORT}`);
+  console.log(`Demo page:  http://localhost:${PORT}`);
   console.log(`Forwarding: /api/mcp -> http://${N8N_HOST}:${N8N_PORT}${N8N_MCP_PATH}`);
 });
