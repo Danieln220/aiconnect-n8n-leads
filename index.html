@@ -352,6 +352,16 @@ RULES THAT NEVER CHANGE
       button.addEventListener('click', () => chat.setAttribute('open', ''));
     });
 
+    // On a narrow screen the round chat button would sit on top of the form's fields.
+    // So while the form is on screen and reaches under that corner, the button is hidden
+    // ("hide-launcher" is the chat element's own switch for that). Scroll away and it is back.
+    // The "Talk to us" button just above the form still opens the chat.
+    // ponytail: checked when the form scrolls in or out, not on window resize.
+    new IntersectionObserver(([form]) => {
+      const underButton = form.isIntersecting && form.boundingClientRect.right > window.innerWidth - 90;
+      chat.toggleAttribute('hide-launcher', underButton);
+    }).observe(document.querySelector('#lead-form'));
+
     // ---- The contact form ----
     // When the visitor presses "Send details", send the fields to /api/lead as JSON.
     // server.js forwards that to the "Contact form" webhook in n8n, which checks and saves the lead.
