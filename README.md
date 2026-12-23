@@ -69,7 +69,7 @@ Inputs and checks: [docs/tools.md](docs/tools.md).
 - A Code node cannot download a stranger's URL safely, hence `safe-fetch.js`. [Safety notes](docs/website-check-safety.md)
 - An exported trigger needs its `webhookId`, or the tools get another address. [More](docs/what-i-learned.md)
 
-## Limits
+## Limits of this demo
 
 - n8n runs on my machine. There is no live link.
 - The MCP endpoint and the form have no authentication or spam protection.
