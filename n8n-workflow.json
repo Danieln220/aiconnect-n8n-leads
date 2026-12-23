@@ -1,42 +1,1133 @@
 {
-  "name": "AI Connect test - clinic tools",
+  "name": "AI Connect demo - agency lead tools",
   "nodes": [
     {
-      "parameters": {
-        "path": "clinic-demo"
-      },
+      "id": "a7a7a5a0-3b79-48c5-919e-71e4c54d2b41",
+      "name": "MCP Server Trigger",
       "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
       "typeVersion": 2,
       "position": [
         0,
         0
       ],
-      "id": "a1b2c3d4-0001-4000-8000-000000000001",
-      "name": "MCP Server Trigger"
+      "parameters": {
+        "path": "agency-demo"
+      }
     },
     {
-      "parameters": {
-        "name": "clinic_info",
-        "description": "Returns Riverside Dental's opening hours, prices and services. Call this for any question about the clinic. The input can be any short text.",
-        "jsCode": "// This is the whole tool. It returns fixed text for the test.\n// In the real demo this becomes a real lookup (Google Sheet, calendar...).\nreturn [\n  'Riverside Dental - clinic information',\n  'Opening hours: Monday to Friday 08:00-18:00. Saturday 09:00-13:00. Sunday closed.',\n  'Prices: check-up 45 USD, cleaning 70 USD, whitening 220 USD.',\n  'Services: check-ups, cleaning, fillings, whitening, emergency visits.'\n].join('\\n');"
-      },
-      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "id": "d2aa2936-659b-4968-9d7e-8f3e8781b173",
+      "name": "agency_info",
+      "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1.1,
       "position": [
-        80,
+        -200,
         220
       ],
-      "id": "a1b2c3d4-0002-4000-8000-000000000002",
-      "name": "Clinic Info"
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns everything the agency offers: services, starting prices and FAQ answers. Call this before answering ANY question about services, prices, contracts or how the agency works. Only state prices and facts that appear in the result. Takes no input.",
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ai_connect_demo_agency_info"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "f43cd691-4619-44a2-b5f9-20bc2d250106",
+      "name": "save_lead",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        40,
+        220
+      ],
+      "parameters": {
+        "description": "Saves a qualified lead and alerts the sales team. Call this ONLY after the visitor has seen their details repeated back and answered with a clear yes. Returns ok=true when the lead is saved, or ok=false with an error that says which field to fix.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $workflow.id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $fromAI('name', 'Full name of the visitor', 'string') }}",
+            "business_name": "={{ $fromAI('business_name', 'Name of the business', 'string') }}",
+            "website": "={{ $fromAI('website', 'Business website address. Send empty text if they have none.', 'string', '') }}",
+            "what_they_sell": "={{ $fromAI('what_they_sell', 'What the business sells, in a few words', 'string') }}",
+            "monthly_ad_budget": "={{ $fromAI('monthly_ad_budget', 'Monthly ad budget in US dollars as a plain number, for example 2000', 'number') }}",
+            "main_goal": "={{ $fromAI('main_goal', 'The main goal they want from marketing', 'string') }}",
+            "preferred_contact": "={{ $fromAI('preferred_contact', 'One phone number or one email address to reach them', 'string') }}",
+            "summary": "={{ $fromAI('summary', 'One line summary of the lead for the salesperson', 'string') }}",
+            "action": "save_lead"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "business_name",
+              "displayName": "business_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "what_they_sell",
+              "displayName": "what_they_sell",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "monthly_ad_budget",
+              "displayName": "monthly_ad_budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "main_goal",
+              "displayName": "main_goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "preferred_contact",
+              "displayName": "preferred_contact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "slot",
+              "displayName": "slot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      }
+    },
+    {
+      "id": "b4c57a14-5ed4-4f7d-92bf-431e2962b3b4",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        520
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "business_name",
+              "type": "string"
+            },
+            {
+              "name": "website",
+              "type": "string"
+            },
+            {
+              "name": "what_they_sell",
+              "type": "string"
+            },
+            {
+              "name": "monthly_ad_budget",
+              "type": "number"
+            },
+            {
+              "name": "main_goal",
+              "type": "string"
+            },
+            {
+              "name": "preferred_contact",
+              "type": "string"
+            },
+            {
+              "name": "summary",
+              "type": "string"
+            },
+            {
+              "name": "slot",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1a38242b-4c1e-4b90-a612-763f4b350a56",
+      "name": "Validate lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Validate lead\n// Runs once per tool call. Checks everything the chat sent BEFORE anything is saved.\n// All of this text was typed by a website visitor, so it is untrusted: we only check it,\n// clean it and store it. Nothing in these fields is ever followed as an instruction.\nconst input = $input.first().json;\n\n// Longest allowed text for each field (in characters).\nconst LIMITS = {\n  name: 80,\n  business_name: 120,\n  website: 200,\n  what_they_sell: 300,\n  main_goal: 300,\n  preferred_contact: 120,\n  summary: 400,\n};\n// website is the only field a visitor may leave empty.\nconst OPTIONAL = ['website'];\n\nconst errors = [];               // every problem we find goes in this list\nconst lead = { source: 'chat' }; // the cleaned lead we will save\n\n// clean(): remove invisible control characters and squeeze repeated spaces.\nconst clean = (text) => text.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim();\n\n// Check every text field: right type, not empty, not too long.\nfor (const [field, max] of Object.entries(LIMITS)) {\n  const raw = input[field];\n  if (raw !== undefined && raw !== null && typeof raw !== 'string') {\n    errors.push(field + ' must be text');\n    lead[field] = '';\n    continue;\n  }\n  lead[field] = clean(raw || '');\n  if (!lead[field] && !OPTIONAL.includes(field)) errors.push(field + ' is required');\n  if (lead[field].length > max) errors.push(field + ' is too long (max ' + max + ' characters)');\n}\n\n// Budget must be a real number of US dollars per month.\nconst budget = input.monthly_ad_budget;\nif (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0 || budget > 10000000) {\n  errors.push('monthly_ad_budget must be a number of US dollars per month between 0 and 10000000');\n} else {\n  lead.monthly_ad_budget = Math.round(budget);\n}\n\n// Contact must look like an email address or a phone number (7 to 15 digits).\nconst contact = lead.preferred_contact;\nconst isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(contact);\nconst digits = contact.replace(/\\D/g, '');\nconst isPhone = /^\\+?[\\d\\s().-]+$/.test(contact) && digits.length >= 7 && digits.length <= 15;\nif (contact && !isEmail && !isPhone) {\n  errors.push('preferred_contact must be one email address or one phone number');\n}\n\n// Website is optional. If given, it must look like a normal web address.\nif (lead.website) {\n  if (!/^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/\\S*)?$/i.test(lead.website)) {\n    errors.push('website must look like example.com');\n  } else if (!/^https?:\\/\\//i.test(lead.website)) {\n    lead.website = 'https://' + lead.website;\n  }\n}\n\n// Anything wrong? Stop here and tell the model what to fix. Nothing is saved.\nif (errors.length > 0) {\n  return [{ json: { ok: false, error: 'Lead NOT saved. Fix these and call save_lead again: ' + errors.join('; ') } }];\n}\n\n// esc(): Telegram reads the alert as HTML, so the characters & < > typed by a visitor\n// are swapped for safe versions. Without this, a visitor could break or fake the alert.\nconst esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n// The Telegram message for the salesperson.\nconst alert_html = [\n  '🆕 <b>New lead from the website chat</b>',\n  '<b>Name:</b> ' + esc(lead.name),\n  '<b>Business:</b> ' + esc(lead.business_name),\n  '<b>Website:</b> ' + (lead.website ? esc(lead.website) : 'none given'),\n  '<b>Sells:</b> ' + esc(lead.what_they_sell),\n  '<b>Ad budget:</b> ' + lead.monthly_ad_budget + ' USD / month',\n  '<b>Goal:</b> ' + esc(lead.main_goal),\n  '<b>Contact:</b> ' + esc(lead.preferred_contact),\n  '',\n  '<i>' + esc(lead.summary) + '</i>',\n].join('\\n');\n\nreturn [{ json: { ok: true, lead, alert_html } }];"
+      }
+    },
+    {
+      "id": "c590452c-f0be-4d07-b8d5-0bff16b501e7",
+      "name": "Lead valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "0d3c2b1a-1111-4a6b-9c8d-000000000001",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6d5e4ea9-939f-443c-bdc2-c63d0063a767",
+      "name": "Save lead row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ai_connect_demo_leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.lead.name }}",
+            "business_name": "={{ $json.lead.business_name }}",
+            "website": "={{ $json.lead.website }}",
+            "what_they_sell": "={{ $json.lead.what_they_sell }}",
+            "monthly_ad_budget": "={{ $json.lead.monthly_ad_budget }}",
+            "main_goal": "={{ $json.lead.main_goal }}",
+            "preferred_contact": "={{ $json.lead.preferred_contact }}",
+            "summary": "={{ $json.lead.summary }}",
+            "source": "={{ $json.lead.source }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "business_name",
+              "displayName": "business_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "what_they_sell",
+              "displayName": "what_they_sell",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "monthly_ad_budget",
+              "displayName": "monthly_ad_budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "main_goal",
+              "displayName": "main_goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "preferred_contact",
+              "displayName": "preferred_contact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "675a3c88-f2f0-47ee-b5b8-86d5541272b7",
+      "name": "Send lead alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        420
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $('Validate lead').item.json.alert_html }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Job Bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "ae85c6af-5b6d-4bc0-91a9-ee8e3cfd6bcd",
+      "name": "Return lead saved",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        420
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d3c2b1a-2222-4a6b-9c8d-000000000002",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "0d3c2b1a-3333-4a6b-9c8d-000000000003",
+              "name": "message",
+              "value": "={{ 'Lead saved. A strategist will contact the visitor at ' + $('Validate lead').item.json.lead.preferred_contact + '. Next step: offer to book a free intro call.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d41c7ce3-e70d-4259-a42d-1598d0fc162d",
+      "name": "Return invalid input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        640
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d3c2b1a-4444-4a6b-9c8d-000000000004",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "0d3c2b1a-5555-4a6b-9c8d-000000000005",
+              "name": "error",
+              "value": "={{ $json.error }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "94a129c8-2cf6-4d9d-ac23-cb9fabf5c1b6",
+      "name": "Note - how the tools work",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        380
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 100,
+        "content": "**How save_lead and book_intro_call work:** both tools above call THIS same workflow. The run starts at the trigger below, and **Which tool?** sends it down the right row. Each row checks the input first, saves to the data table, then alerts Telegram. Saving happens before the alert, so a Telegram problem never loses a lead."
+      }
+    },
+    {
+      "id": "195d9e01-3e42-49cc-8780-ceb846dfe832",
+      "name": "Which tool?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        220,
+        520
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "0d3c2b1a-6666-4a6b-9c8d-000000000006",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "save_lead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "save_lead"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "0d3c2b1a-7777-4a6b-9c8d-000000000007",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "book_intro_call",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "book_intro_call"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "acfc66bc-7d36-4000-af97-9c425313babe",
+      "name": "book_intro_call",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        220
+      ],
+      "parameters": {
+        "description": "Books a free intro call for a lead that was already saved with save_lead. First call it with an empty slot to get the open slots and show them to the visitor. Then call it again with the slot the visitor picked, exactly as written in the list. Returns booked=true when the call is booked.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $workflow.id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "book_intro_call",
+            "preferred_contact": "={{ $fromAI('preferred_contact', 'The same phone number or email address that was saved with the lead', 'string') }}",
+            "slot": "={{ $fromAI('slot', 'The chosen slot exactly as written in the open slots list, for example 2026-12-24 10:00. Send empty text to get the list of open slots.', 'string', '') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "business_name",
+              "displayName": "business_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "what_they_sell",
+              "displayName": "what_they_sell",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "monthly_ad_budget",
+              "displayName": "monthly_ad_budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": true
+            },
+            {
+              "id": "main_goal",
+              "displayName": "main_goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "preferred_contact",
+              "displayName": "preferred_contact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": true
+            },
+            {
+              "id": "slot",
+              "displayName": "slot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      }
+    },
+    {
+      "id": "c492e86a-5722-4619-ae56-9ec8994ace52",
+      "name": "Validate booking",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        880
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Validate booking\n// Works out which intro call slots are open, then checks what the chat sent.\n// ponytail: there is no real calendar. Slots are fixed times on the next working days and\n// two visitors can pick the same slot. Swap part 1 for a calendar lookup when that matters.\nconst input = $input.first().json;\n\n// ---- 1. Build the list of open slots ----\nconst TIMES = ['10:00', '15:00'];  // call times offered each day\nconst DAYS = 3;                    // how many working days to offer\nconst slots = [];                  // slot codes, for example 2026-12-24 10:00\nconst labels = {};                 // a friendly name for each code, for example Thursday 24 December at 10:00\nlet day = $now.startOf('day');     // today, in the workflow's time zone\nwhile (slots.length < DAYS * TIMES.length) {\n  day = day.plus({ days: 1 });\n  if (day.weekday > 5) continue;   // 6 = Saturday, 7 = Sunday: skip\n  for (const time of TIMES) {\n    const code = day.toFormat('yyyy-MM-dd') + ' ' + time;\n    slots.push(code);\n    labels[code] = day.toFormat('cccc d LLLL') + ' at ' + time;\n  }\n}\nconst zone = $now.zoneName;        // the time zone name, for example Europe/London\n// n8n works out the weekday here, so the model never has to (models get weekdays wrong).\nconst slotHelp = 'Open slots (' + zone + ' time), written as friendly name = slot code: '\n  + slots.map((code) => labels[code] + ' = ' + code).join('; ')\n  + '. Show the visitor only the friendly names. To book, send the slot code exactly as written.';\n\n// ---- 2. Check the input. A visitor typed it, so it is untrusted text. ----\n// asText(): anything that is not text becomes empty; control characters and extra spaces go.\nconst asText = (v) => (typeof v === 'string' ? v.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim() : '');\nconst contact = asText(input.preferred_contact);\nconst slot = asText(input.slot);\n\n// stop(): end here with an answer for the model. Nothing is saved.\nconst stop = (reply) => [{ json: { book: false, reply } }];\n\nif (!contact || contact.length > 120) {\n  return stop({ ok: false, error: 'preferred_contact is required: the same phone or email that was saved with the lead.' });\n}\nif (!slot) {\n  return stop({ ok: true, booked: false, message: 'Nothing booked yet. ' + slotHelp });\n}\n// The slot must be one of OUR slots. Any other text is refused, so nothing odd gets saved.\nif (!slots.includes(slot)) {\n  return stop({ ok: false, error: 'That slot is not available. ' + slotHelp });\n}\n\n// All good: the next nodes write the slot on the lead row and alert Telegram.\nreturn [{ json: { book: true, contact, slot, slot_label: labels[slot], zone } }];"
+      }
+    },
+    {
+      "id": "a3d04032-3354-4ed9-82c7-251800bb15e8",
+      "name": "Slot chosen and valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        880
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "0d3c2b1a-8888-4a6b-9c8d-000000000008",
+              "leftValue": "={{ $json.book }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "798b7205-a0cf-42c1-b790-5d8baa360a37",
+      "name": "Save slot on lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        780
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ai_connect_demo_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "preferred_contact",
+              "condition": "eq",
+              "keyValue": "={{ $json.contact }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "intro_call_slot": "={{ $json.slot }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "intro_call_slot",
+              "displayName": "intro_call_slot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2bd7f06b-85cb-49ae-992a-934c1615db5f",
+      "name": "Lead found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        780
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "0d3c2b1a-9999-4a6b-9c8d-000000000009",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2292abfc-5e51-40ad-aec0-cac1a49a444e",
+      "name": "Send booking alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        680
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ ((esc) => '📅 <b>Intro call booked</b>\\n<b>When:</b> ' + esc($('Validate booking').first().json.slot_label) + ' (' + esc($('Validate booking').first().json.zone) + ' time)\\n<b>Lead:</b> ' + esc($json.name) + ', ' + esc($json.business_name) + '\\n<b>Contact:</b> ' + esc($json.preferred_contact))((t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')) }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Job Bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true
+    },
+    {
+      "id": "b7f609bb-7de8-4455-b2b2-9313801c8878",
+      "name": "Return call booked",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        680
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d3c2b1a-aaaa-4a6b-9c8d-00000000000a",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "0d3c2b1a-bbbb-4a6b-9c8d-00000000000b",
+              "name": "booked",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "0d3c2b1a-cccc-4a6b-9c8d-00000000000c",
+              "name": "message",
+              "value": "={{ 'Intro call booked for ' + $('Validate booking').first().json.slot_label + ' (' + $('Validate booking').first().json.zone + ' time). Confirm the day and time to the visitor.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5f0e7c1d-2a4b-4c6d-8e9f-1a2b3c4d5e01",
+      "name": "Return lead not found",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        880
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d3c2b1a-dddd-4a6b-9c8d-00000000000d",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "0d3c2b1a-eeee-4a6b-9c8d-00000000000e",
+              "name": "error",
+              "value": "No saved lead has that contact. Save the lead with save_lead first, then book with the exact same phone or email.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f0e7c1d-2a4b-4c6d-8e9f-1a2b3c4d5e02",
+      "name": "Return booking reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        1000
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.reply }}",
+        "options": {}
+      }
     }
   ],
   "connections": {
-    "Clinic Info": {
+    "agency_info": {
       "ai_tool": [
         [
           {
             "node": "MCP Server Trigger",
             "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "save_lead": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate lead": {
+      "main": [
+        [
+          {
+            "node": "Lead valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead valid?": {
+      "main": [
+        [
+          {
+            "node": "Save lead row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return invalid input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead row": {
+      "main": [
+        [
+          {
+            "node": "Send lead alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send lead alert": {
+      "main": [
+        [
+          {
+            "node": "Return lead saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "book_intro_call": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Which tool?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which tool?": {
+      "main": [
+        [
+          {
+            "node": "Validate lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate booking": {
+      "main": [
+        [
+          {
+            "node": "Slot chosen and valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slot chosen and valid?": {
+      "main": [
+        [
+          {
+            "node": "Save slot on lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return booking reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save slot on lead": {
+      "main": [
+        [
+          {
+            "node": "Lead found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead found?": {
+      "main": [
+        [
+          {
+            "node": "Send booking alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return lead not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send booking alert": {
+      "main": [
+        [
+          {
+            "node": "Return call booked",
+            "type": "main",
             "index": 0
           }
         ]
