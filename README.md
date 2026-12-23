@@ -1,8 +1,8 @@
 # AI Connect + n8n: a lead chat for a small agency
 
-A landing page for a fictional marketing agency, with an AI Connect chat that answers pricing questions, qualifies the visitor as a lead, saves the lead and alerts the salesperson on Telegram.
+A landing page for a fictional marketing agency, with an AI Connect chat that answers pricing questions, takes a quick look at the visitor's website, qualifies them as a lead, saves the lead and alerts the salesperson on Telegram.
 
-The chat gets its three tools from a single n8n workflow, through n8n's MCP Server Trigger. AI Connect has an example for Mastra but not for n8n, and n8n is where a lot of small-business automation already runs, so I wanted to see how well the two fit.
+The chat gets its four tools from a single n8n workflow, through n8n's MCP Server Trigger. AI Connect has an example for Mastra but not for n8n, and n8n is where a lot of small-business automation already runs, so I wanted to see how well the two fit.
 
 ## How it fits together
 
@@ -18,7 +18,8 @@ index.html
         ▼
   n8n  /mcp/agency-demo   (MCP Server Trigger)
         ├─ agency_info       read services, prices and FAQ from a data table
-        ├─ save_lead         validate → insert row → Telegram alert
+        ├─ check_website     safe download by server.js (port 4611) → findings
+        ├─ save_lead         validate → attach findings → insert row → Telegram alert
         └─ book_intro_call   validate slot → update row → Telegram alert
 ```
 
@@ -29,18 +30,20 @@ The page holds the conversation and pays nothing per answer. n8n holds the facts
 | Tool | Input | What n8n does |
 |---|---|---|
 | `agency_info` | none | Returns every row of the `ai_connect_demo_agency_info` table. The system prompt tells the model to quote prices only from this. |
-| `save_lead` | name, business name, website (optional), what they sell, monthly ad budget (number), main goal, one contact, one-line summary | Checks types, lengths, contact format and website format. Saves a row in `ai_connect_demo_leads`, then sends the Telegram alert. On bad input it saves nothing and tells the model which field to fix. |
+| `check_website` | a website address | Asks a local helper (`safe-fetch.js`) for the home page. The helper refuses anything that is not a normal public website. The node then reports seven things: Meta pixel, Google Analytics, Tag Manager, mobile viewport tag, page title, meta description and download time. The result is also stored in `ai_connect_demo_site_checks`. |
+| `save_lead` | name, business name, website (optional), what they sell, monthly ad budget (number), main goal, one contact, one-line summary | Checks types, lengths, contact format and website format. Saves a row in `ai_connect_demo_leads`, then sends the Telegram alert. Both carry the website findings, which n8n reads from its own table, not from the model. On bad input it saves nothing and tells the model which field to fix. |
 | `book_intro_call` | the saved contact, a slot (optional) | Without a slot it returns the open slots. With a slot from that list it writes the slot on the lead's row and sends a second alert. |
 
-`save_lead` and `book_intro_call` are "Call n8n Sub-Workflow Tool" nodes with typed inputs (`$fromAI`), so the model receives a real JSON schema and sends structured fields, not one text blob.
+`check_website`, `save_lead` and `book_intro_call` are "Call n8n Sub-Workflow Tool" nodes with typed inputs (`$fromAI`), so the model receives a real JSON schema and sends structured fields, not one text blob.
 
 ## Run it
 
 You need Node.js, n8n 2.x (I built this on 2.35.7), a Telegram bot credential in n8n, and AI Wallet in your browser.
 
-1. **Create the two data tables.** In n8n, go to Data tables, choose Create data table, then Import CSV.
-   - `data/agency_info.csv` as `ai_connect_demo_agency_info`
-   - `data/leads_example.csv` as `ai_connect_demo_leads`. Check that `monthly_ad_budget` came in as a number column and the rest as text, then delete the example row.
+1. **Create the three data tables.** In n8n, go to Data tables and choose Create data table.
+   - Import CSV: `data/agency_info.csv` as `ai_connect_demo_agency_info`
+   - Import CSV: `data/leads_example.csv` as `ai_connect_demo_leads`. Check that `monthly_ad_budget` came in as a number column and the rest as text, then delete the example row.
+   - From scratch: `ai_connect_demo_site_checks` with three columns, `host` (text), `reachable` (boolean) and `findings` (text).
 
    The names must match exactly, because the workflow finds the tables by name.
 2. **Import the workflow.** Workflows, then Import from file, then `n8n-workflow.json`. On the two Telegram nodes, pick your own Telegram credential and replace `YOUR_TELEGRAM_CHAT_ID` with your chat id.
@@ -49,15 +52,16 @@ You need Node.js, n8n 2.x (I built this on 2.35.7), a Telegram bot credential in
    ```bash
    node server.js
    ```
+   This also starts the download helper that `check_website` uses, on `127.0.0.1:4611`.
 5. **Open http://localhost:4610** and talk to the chat. Ask what Google Ads management costs, then say you want help with your ads.
 
-To check the three tools without the chat:
+To check the four tools without the chat:
 
 ```bash
 ./test-tools.sh
 ```
 
-It calls each tool through `/api/mcp` the way the chat does and prints PASS or FAIL for seven cases. The two passing cases save a test lead and send two real Telegram alerts.
+It calls each tool through `/api/mcp` the way the chat does and prints PASS or FAIL for eleven cases. The two passing lead cases save a test lead and send two real Telegram alerts, and the website cases need internet access.
 
 The site key in `index.html` is mine. It is public by design and works on `localhost`. For your own domain, create one with `npx @tensorpass/aiconnect site-key <domain>`.
 
@@ -70,6 +74,8 @@ The site key in `index.html` is mine. It is public by design and works on `local
 **A multi-step tool needs a sub-workflow, and it can be the same workflow.** Only tool nodes connect to the MCP trigger, so "validate, save, then alert" cannot hang off it directly. Both tools call their own workflow (`{{ $workflow.id }}`), an Execute Workflow Trigger starts the run, and a Switch routes by a fixed `action` value that each tool node sets itself. The result is one file to import, with no second workflow to link by id.
 
 **Let n8n work out the weekday.** My first version returned slots as `2026-12-24 10:00` and left the wording to the model. The tool now returns "Thursday 24 December at 10:00" next to each slot code, so the model never has to calculate a date.
+
+**A Code node cannot download a stranger's URL safely.** On my n8n the Code node runs in a sandbox with no `URL`, `fetch` or `AbortController`, and `this.helpers.httpRequest` reads the whole response before it returns (n8n sets axios `maxContentLength` to `Infinity`). So there is no way to cap a download, and no way to choose the IP address it connects to. My first version did the download in the Code node and had both gaps. Now the download lives in `safe-fetch.js`, about 170 lines of plain Node, and the page analysis stays in n8n.
 
 **The chat element opens from page code with one attribute.** `chat.setAttribute('open', '')` is all the "Talk to us" buttons do.
 
@@ -104,6 +110,31 @@ I confirmed the third point in Chrome. A `fetch` from the page on port 4610 to n
 
 So a page on GitHub Pages with n8n on another host needs something in front of n8n: either a proxy on the page's own origin, which is what `server.js` does here, or a reverse proxy that adds `Access-Control-Expose-Headers: Mcp-Session-Id`. I have not run the AI Connect chat itself against n8n cross-origin; the above is what the headers and a plain `fetch` show.
 
+## Letting a visitor point n8n at a URL
+
+`check_website` downloads an address that a stranger typed, from a machine inside my network. Without checks a visitor could aim it at `localhost`, the router or an internal tool, and read the answer back through the chat.
+
+The download is done by `safe-fetch.js`. `server.js` offers it to n8n on `127.0.0.1:4611`, a port bound to loopback, so only programs on the same machine can reach it. It applies three rules:
+
+- **The address.** Only `http` or `https`, a real domain name, no port and no `user:password@`. Raw IP addresses in any spelling, and names like `localhost` or `wiki.internal`, stop here.
+- **Where the name points.** The name is resolved once. If any of its addresses is private, loopback or link-local, IPv4 or IPv6, the request is refused.
+- **The connection.** The socket connects to the address that was just checked, not to the name. A DNS server cannot give one answer to the check and another to the download (DNS rebinding). Reading stops at 2 MB by closing the connection, and the whole job gets 15 seconds.
+
+Redirects are followed by hand, three at most, and every hop goes through all three rules. Only the home page is fetched, whatever path was typed.
+
+```bash
+node test-check-website.js            # 20 checks, no network and no n8n needed
+node test-check-website.js --online   # plus 3 checks against real sites
+```
+
+The tests use real connections. A local server plays the hostile sites: one that redirects into the private network, one whose page never ends, one that sends a byte at a time, and a DNS answer that changes after the check. `--online` adds a real redirect to `127.0.0.1`, a real name that resolves to this machine, and a real 12 MB page. The second half of the file runs the node's code, taken from `n8n-workflow.json`, to check the page analysis.
+
+What is left:
+
+- **The helper has to run on the same machine as n8n.** The node calls `127.0.0.1:4611`. With n8n in Docker or in the cloud, the helper has to move next to it. If it is not running, the tool says the check is unavailable and the chat carries on.
+- **Tags loaded by other scripts are invisible.** The findings come from the page source. That is why the tool says "not found in the page code" and the prompt forbids "your site has no pixel". The Meta pixel is recognised by its script, its tracking image, or the pixel setting a Shopify store embeds.
+- **Pages are requested uncompressed and read as UTF-8.** A site that compresses anyway, or uses an old encoding, gives a wrong title.
+
 ## Visitor input is untrusted
 
 Everything a visitor types reaches n8n only as tool arguments.
@@ -112,6 +143,7 @@ Everything a visitor types reaches n8n only as tool arguments.
 - A slot is accepted only if it is exactly one of the slots n8n generated.
 - The text is stored and sent to Telegram with `&`, `<` and `>` escaped. No model in n8n ever reads it, so there is nothing for an injected instruction to steer.
 - The `action` that routes a call is set by the tool node, not by the model.
+- A website's page title is somebody else's text too. It is stripped of tags, cut to 80 characters and escaped like the rest.
 
 ## Limits
 
@@ -119,6 +151,7 @@ Everything a visitor types reaches n8n only as tool arguments.
 - **The MCP endpoint has no authentication.** Anyone who can reach it can call `save_lead`. That is fine on localhost. In public it needs rate limiting at the proxy, because a browser page cannot keep a secret.
 - **There is no real calendar.** Slots are 10:00 and 15:00 on the next three working days, in the workflow's time zone. Two leads can pick the same slot, and public holidays are offered like any other day.
 - **A booking finds its lead by contact.** If the same contact saved two leads, both rows get the slot.
+- **Website findings are stored per domain and never expire.** A lead saved next month gets the findings from the first check of that domain.
 - **Prices live in two places:** the data table the chat reads, and the pricing section of the page.
 - **I tested the chat with my own Claude account** through AI Wallet. I have not run it on ChatGPT or Gemini.
 - **I verified the import with the n8n command line** on an empty n8n, using a copy of `n8n-workflow.json` with an `id` field added, which that command requires. The file itself has no id, as the editor's Import from file expects.
@@ -128,9 +161,11 @@ Everything a visitor types reaches n8n only as tool arguments.
 | File | What it is |
 |---|---|
 | `index.html` | The page, the chat element and the system prompt. Plain HTML and CSS. |
-| `server.js` | Serves the page and forwards `/api/mcp` to n8n. No dependencies. |
+| `server.js` | Serves the page, forwards `/api/mcp` to n8n, and offers `safe-fetch.js` to n8n on a loopback port. No dependencies. |
+| `safe-fetch.js` | Downloads one page for `check_website`: address rules, pinned IP, 2 MB and 15 second limits. |
 | `n8n-workflow.json` | The workflow export. Credentials by name only, chat id replaced with a placeholder. |
-| `data/` | The contents of the two n8n data tables, as CSV. |
-| `test-tools.sh` | Seven curl checks against the three tools. |
+| `data/` | The contents of the agency and leads data tables, as CSV. |
+| `test-tools.sh` | Eleven curl checks against the four tools, through the running page server. |
+| `test-check-website.js` | Twenty checks of the download rules and the node's page analysis, on real local connections. |
 
 Demo site. Neon Otter is a fictional company.

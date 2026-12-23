@@ -6,6 +6,7 @@
 # To skip server.js and test n8n directly:  ./test-tools.sh http://localhost:5678/mcp/agency-demo
 #
 # NOTE: the two "good" tests save one real test lead and send two Telegram alerts.
+# The website tests need internet access (they look up and open example.com).
 
 URL=${1:-http://localhost:4610/api/mcp}
 HEAD=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
@@ -46,6 +47,13 @@ NO_SLOT='{"preferred_contact":"'$CONTACT'","slot":""}'
 BAD_SLOT='{"preferred_contact":"'$CONTACT'","slot":"next year"}'
 
 check "agency_info returns the real prices" "900 USD per month" "$(call agency_info '{}')"
+# check_website must refuse anything that is not a normal public website (the rules are in
+# safe-fetch.js, which server.js runs). The last one really downloads the page of example.com.
+check "check_website refuses localhost" "cannot be checked" "$(call check_website '{"website":"http://localhost:5678"}')"
+check "check_website refuses a private IP address" "cannot be checked" "$(call check_website '{"website":"192.168.1.1"}')"
+check "check_website refuses a name that points to this machine" "cannot be checked" "$(call check_website '{"website":"localtest.me"}')"
+check "check_website reads a normal site" "Mobile viewport tag: found" "$(call check_website '{"website":"example.com"}')"
+
 check "save_lead refuses a bad contact" "preferred_contact must be" "$(call save_lead "$BAD_LEAD")"
 check "save_lead saves a good lead" "Lead saved" "$(call save_lead "$GOOD_LEAD")"
 
