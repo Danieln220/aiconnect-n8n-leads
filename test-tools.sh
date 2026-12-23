@@ -4,8 +4,13 @@
 # How to use:  run "node server.js" in one terminal, then "./test-tools.sh" in another.
 # It calls the tools the same way the chat does: through /api/mcp, which server.js forwards to n8n.
 # To skip server.js and test n8n directly:  ./test-tools.sh http://localhost:5678/mcp/agency-demo
+# To test mock mode (node server.js --mock): the same command. The mock has the same tools.
+# In mock mode nothing below is saved and nothing is posted to Slack.
 #
-# NOTE: the two "good" tests save one real test lead and send two Telegram alerts.
+# It also posts to the contact form address (/api/lead), the way the page's form does.
+#
+# NOTE: the three "good" tests save two real test leads. If the two Slack nodes in the workflow
+# are switched on, they also post three messages to the Slack channel.
 # The website tests need internet access (they look up and open example.com).
 
 URL=${1:-http://localhost:4610/api/mcp}
@@ -67,6 +72,20 @@ GOOD_BOOKING='{"preferred_contact":"'$CONTACT'","slot":"'$SLOT'"}'
 check "book_intro_call refuses a slot that is not on the list" "not available" "$(call book_intro_call "$BAD_SLOT")"
 check "book_intro_call refuses an unknown contact" "No saved lead" "$(call book_intro_call "$UNKNOWN_CONTACT")"
 check "book_intro_call books a real slot" "Intro call booked for" "$(call book_intro_call "$GOOD_BOOKING")"
+
+# ---- The contact form ----
+# The form is not an MCP tool. The page posts it as JSON to /api/lead, and server.js forwards it
+# to the "Contact form" webhook in n8n. It ends in the same checks and the same table as save_lead.
+# (Skipped when you test n8n directly, because /api/lead lives in server.js.)
+if [[ "$URL" == */api/mcp ]]; then
+  FORM=${URL%/api/mcp}/api/lead   # the same server, the form's address
+  FORM_LEAD='{"name":"Form Lead","business_name":"Form & Co","website":"example.com","what_they_sell":"Test products","monthly_ad_budget":1500,"main_goal":"More sales","preferred_contact":"form-'$CONTACT'"}'
+  form() { curl -s -m 60 -X POST "$FORM" -H "Content-Type: $1" -d "$2"; }
+
+  check "contact form refuses a bad contact" "preferred_contact must be" "$(form application/json "$BAD_LEAD")"
+  check "contact form refuses a post that is not JSON" "Send the form as JSON" "$(form text/plain "$FORM_LEAD")"
+  check "contact form saves a good lead" '"ok":true' "$(form application/json "$FORM_LEAD")"
+fi
 
 if [ $FAILED -eq 0 ]; then echo "All tools work."; else echo "Some tests failed."; fi
 exit $FAILED

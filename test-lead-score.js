@@ -49,14 +49,15 @@ const tests = {
   },
   'the alert starts with the score and says why': async () => {
     const hot = await score(5000, true, TRACKED);
-    const firstLine = hot.alert_html.split('\n')[0];
-    assert.match(firstLine, /HOT lead<\/b> \(big budget, website works, tracking already installed\)/);
-    assert.match((await score(500, true, TRACKED)).alert_html.split('\n')[0], /COLD lead<\/b> \(budget under 1000 USD\)/);
+    const firstLine = hot.alert_text.split('\n')[0];
+    assert.match(firstLine, /HOT lead\* \(big budget, website works, tracking already installed\)/);
+    assert.match((await score(500, true, TRACKED)).alert_text.split('\n')[0], /COLD lead\* \(budget under 1000 USD\)/);
   },
-  'text typed by the visitor cannot add tags to the alert': async () => {
-    const r = await score(2000, false, 'No website given', { business_name: 'Tom & Jerry <b>Pizza</b>', summary: '<a href="x">click</a>' });
-    assert.match(r.alert_html, /Tom &amp; Jerry &lt;b&gt;Pizza&lt;\/b&gt;/);
-    assert.ok(!r.alert_html.includes('<a href'));
+  'text typed by the visitor cannot ping the channel or fake a link in Slack': async () => {
+    // In Slack, <!channel> pings everyone and <address|words> is a link that hides its address.
+    const r = await score(2000, false, 'No website given', { business_name: 'Tom & Jerry <!channel>', summary: '<https://bad.example|Click here>' });
+    assert.ok(r.alert_text.includes('Tom &amp; Jerry &lt;!channel&gt;'));
+    assert.ok(!r.alert_text.includes('<'));   // no raw < anywhere, so Slack sees no special command
   },
 };
 

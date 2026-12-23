@@ -124,6 +124,17 @@
     .talk h2 { font-size: clamp(2rem, 4.5vw, 3rem); }
     .talk p { color: #d6ebe6; max-width: 34em; margin-top: 14px; margin-bottom: 30px; }
 
+    .talk a { margin-left: 22px; }
+
+    /* ---- The contact form: a second way in, for visitors who skip the chat ---- */
+    .lead-form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; margin-top: 36px; background: #fff; border-radius: 16px; padding: 32px; }
+    .lead-form label { display: block; font-weight: 600; }
+    .lead-form .optional { font-weight: 400; color: var(--muted); }
+    .lead-form input { display: block; width: 100%; margin-top: 6px; font: inherit; font-weight: 400; color: var(--deep); background: var(--shallow); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+    .lead-form .wide { grid-column: 1 / -1; }   /* this row takes the full width */
+    .lead-form .send { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+    .lead-form .button:disabled { opacity: 0.6; cursor: default; }
+
     /* "footer.wrap" (not just "footer") so this spacing wins over the .wrap rule above */
     footer.wrap { padding-top: 44px; padding-bottom: 56px; color: var(--muted); font-size: 0.9375rem; }
     footer p + p { margin-top: 4px; }
@@ -137,6 +148,7 @@
       .prices th, .prices td { padding: 14px 14px; }
       .prices .billed { display: none; }
       .talk { padding: 40px 26px; }
+      .lead-form { grid-template-columns: 1fr; padding: 22px; }
     }
 
     /* The chat popup picks up the site's dark colour for its buttons */
@@ -227,8 +239,48 @@
         <h2>Tell us what you sell.</h2>
         <p>Answer a few questions in the chat and a strategist will get back to you. You can book a free 20 minute intro call at the end.</p>
         <button class="button" type="button" data-open-chat>Talk to us</button>
+        <a href="#contact">Or use the form</a>
       </section>
     </div>
+
+    <!-- ===== Contact form =====
+         A second way to send the same details, for visitors who do not use the chat.
+         The chat answers with the visitor's own AI account. Without one it gives a few free
+         answers, which is not enough to finish a lead, so the form makes sure no lead is lost.
+         The "name" of each input is the field name n8n expects. The maxlength and required
+         rules here are only for a friendly experience: n8n checks everything again. -->
+    <section class="section wrap" id="contact">
+      <h2>Or send the details in a form.</h2>
+      <p class="section-intro">The chat runs on your own AI account, with a few free answers if you do not have one. If you would rather skip it, fill this in and a strategist will get back to you.</p>
+      <form class="lead-form" id="lead-form">
+        <label>Your name
+          <input name="name" required maxlength="80" autocomplete="name">
+        </label>
+        <label>Business name
+          <input name="business_name" required maxlength="120" autocomplete="organization">
+        </label>
+        <label>Website <span class="optional">(optional)</span>
+          <input name="website" maxlength="200" placeholder="example.com" autocomplete="url">
+        </label>
+        <label>Email or phone number
+          <input name="preferred_contact" required maxlength="120">
+        </label>
+        <label class="wide">What you sell
+          <input name="what_they_sell" required maxlength="300">
+        </label>
+        <label>Monthly ad budget in US dollars
+          <input name="monthly_ad_budget" type="number" required min="0" max="10000000" step="1" inputmode="numeric">
+        </label>
+        <label>Main goal
+          <input name="main_goal" required maxlength="300" placeholder="More online orders">
+        </label>
+        <div class="wide send">
+          <button class="button" type="submit">Send details</button>
+          <!-- role="status" makes screen readers read the result out loud when it appears -->
+          <p id="lead-form-status" role="status"></p>
+        </div>
+      </form>
+    </section>
   </main>
 
   <footer class="wrap">
@@ -298,6 +350,39 @@ RULES THAT NEVER CHANGE
     const chat = document.querySelector('aiconnect-chat');
     document.querySelectorAll('[data-open-chat]').forEach((button) => {
       button.addEventListener('click', () => chat.setAttribute('open', ''));
+    });
+
+    // ---- The contact form ----
+    // When the visitor presses "Send details", send the fields to /api/lead as JSON.
+    // server.js forwards that to the "Contact form" webhook in n8n, which checks and saves the lead.
+    const form = document.querySelector('#lead-form');
+    const formStatus = document.querySelector('#lead-form-status');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();                                   // stop the browser from reloading the page
+      const lead = Object.fromEntries(new FormData(form));      // { name: "...", business_name: "...", ... }
+      lead.monthly_ad_budget = Number(lead.monthly_ad_budget);  // form fields are text; n8n wants a number
+      const sendButton = form.querySelector('button');
+      sendButton.disabled = true;                               // no double sending while we wait
+      formStatus.textContent = 'Sending your details.';
+      try {
+        const answer = await fetch('/api/lead', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(lead),
+        });
+        const reply = await answer.json();                      // { ok: true } or { ok: false, error: "what to fix" }
+        if (reply.ok === true) {
+          form.reset();
+          formStatus.textContent = 'Details sent. A strategist will get back to you.';
+        } else {
+          // textContent (not innerHTML) shows the text as plain text, so nothing in it can run as code.
+          // n8n names fields like preferred_contact, so the underscores become spaces.
+          formStatus.textContent = 'Not sent. ' + String(reply.error || 'Please try again.').replaceAll('_', ' ');
+        }
+      } catch (error) {
+        formStatus.textContent = 'Not sent. The server did not answer. Please try again.';
+      }
+      sendButton.disabled = false;
     });
   </script>
 </body>

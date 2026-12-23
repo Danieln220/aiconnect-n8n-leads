@@ -12,7 +12,8 @@
       ],
       "parameters": {
         "path": "agency-demo"
-      }
+      },
+      "webhookId": "0d3c2b1a-0000-4a6b-9c8d-0000000000a1"
     },
     {
       "id": "d2aa2936-659b-4968-9d7e-8f3e8781b173",
@@ -241,7 +242,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Validate lead\n// Runs once per tool call. Checks everything the chat sent BEFORE anything is saved.\n// All of this text was typed by a website visitor, so it is untrusted: we only check it,\n// clean it and store it. Nothing in these fields is ever followed as an instruction.\nconst input = $input.first().json;\n\n// Longest allowed text for each field (in characters).\nconst LIMITS = {\n  name: 80,\n  business_name: 120,\n  website: 200,\n  what_they_sell: 300,\n  main_goal: 300,\n  preferred_contact: 120,\n  summary: 400,\n};\n// website is the only field a visitor may leave empty.\nconst OPTIONAL = ['website'];\n\nconst errors = [];               // every problem we find goes in this list\nconst lead = { source: 'chat' }; // the cleaned lead we will save\n\n// clean(): remove invisible control characters and squeeze repeated spaces.\nconst clean = (text) => text.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim();\n\n// Check every text field: right type, not empty, not too long.\nfor (const [field, max] of Object.entries(LIMITS)) {\n  const raw = input[field];\n  if (raw !== undefined && raw !== null && typeof raw !== 'string') {\n    errors.push(field + ' must be text');\n    lead[field] = '';\n    continue;\n  }\n  lead[field] = clean(raw || '');\n  if (!lead[field] && !OPTIONAL.includes(field)) errors.push(field + ' is required');\n  if (lead[field].length > max) errors.push(field + ' is too long (max ' + max + ' characters)');\n}\n\n// Budget must be a real number of US dollars per month.\nconst budget = input.monthly_ad_budget;\nif (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0 || budget > 10000000) {\n  errors.push('monthly_ad_budget must be a number of US dollars per month between 0 and 10000000');\n} else {\n  lead.monthly_ad_budget = Math.round(budget);\n}\n\n// Contact must look like an email address or a phone number (7 to 15 digits).\nconst contact = lead.preferred_contact;\nconst isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(contact);\nconst digits = contact.replace(/\\D/g, '');\nconst isPhone = /^\\+?[\\d\\s().-]+$/.test(contact) && digits.length >= 7 && digits.length <= 15;\nif (contact && !isEmail && !isPhone) {\n  errors.push('preferred_contact must be one email address or one phone number');\n}\n\n// Website is optional. If given, it must look like a normal web address.\nif (lead.website) {\n  if (!/^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/\\S*)?$/i.test(lead.website)) {\n    errors.push('website must look like example.com');\n  } else if (!/^https?:\\/\\//i.test(lead.website)) {\n    lead.website = 'https://' + lead.website;\n  }\n}\n\n// Anything wrong? Stop here and tell the model what to fix. Nothing is saved.\nif (errors.length > 0) {\n  return [{ json: { ok: false, error: 'Lead NOT saved. Fix these and call save_lead again: ' + errors.join('; ') } }];\n}\n\n// The website name without https:// and www., for example example.com.\n// The next node uses it to find the website check. A dash means no website was given.\nconst website_host = lead.website\n  ? lead.website.replace(/^https?:\\/\\//i, '').replace(/^www\\./i, '').split('/')[0].toLowerCase()\n  : '-';\n\nreturn [{ json: { ok: true, lead, website_host } }];"
+        "jsCode": "// Validate lead\n// Runs once per lead. Checks everything that was sent BEFORE anything is saved.\n// All of this text was typed by a website visitor, so it is untrusted: we only check it,\n// clean it and store it. Nothing in these fields is ever followed as an instruction.\nconst item = $input.first().json;\n\n// Two doors lead to this node:\n//  1) the chat's save_lead tool. Its data always carries action \"save_lead\" (Which tool? checked it).\n//  2) the \"Contact form\" webhook. It puts what the page sent under \"body\", and has no action.\n// Both get exactly the same checks below.\nconst fromForm = item.action !== 'save_lead';\nconst sent = fromForm ? item.body : item;\nlet input = sent && typeof sent === 'object' ? sent : {};   // a form post with nothing usable counts as empty\n// The form has no summary box, so n8n writes the summary itself and ignores any that was sent.\nif (fromForm) input = { ...input, summary: 'Sent with the contact form' };\n\n// Longest allowed text for each field (in characters).\nconst LIMITS = {\n  name: 80,\n  business_name: 120,\n  website: 200,\n  what_they_sell: 300,\n  main_goal: 300,\n  preferred_contact: 120,\n  summary: 400,\n};\n// website is the only field a visitor may leave empty.\nconst OPTIONAL = ['website'];\n\nconst errors = [];               // every problem we find goes in this list\nconst lead = { source: fromForm ? 'form' : 'chat' }; // the cleaned lead we will save\n\n// clean(): remove invisible control characters and squeeze repeated spaces.\nconst clean = (text) => text.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim();\n\n// Check every text field: right type, not empty, not too long.\nfor (const [field, max] of Object.entries(LIMITS)) {\n  const raw = input[field];\n  if (raw !== undefined && raw !== null && typeof raw !== 'string') {\n    errors.push(field + ' must be text');\n    lead[field] = '';\n    continue;\n  }\n  lead[field] = clean(raw || '');\n  if (!lead[field] && !OPTIONAL.includes(field)) errors.push(field + ' is required');\n  if (lead[field].length > max) errors.push(field + ' is too long (max ' + max + ' characters)');\n}\n\n// Budget must be a real number of US dollars per month.\nconst budget = input.monthly_ad_budget;\nif (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0 || budget > 10000000) {\n  errors.push('monthly_ad_budget must be a number of US dollars per month between 0 and 10000000');\n} else {\n  lead.monthly_ad_budget = Math.round(budget);\n}\n\n// Contact must look like an email address or a phone number (7 to 15 digits).\nconst contact = lead.preferred_contact;\nconst isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(contact);\nconst digits = contact.replace(/\\D/g, '');\nconst isPhone = /^\\+?[\\d\\s().-]+$/.test(contact) && digits.length >= 7 && digits.length <= 15;\nif (contact && !isEmail && !isPhone) {\n  errors.push('preferred_contact must be one email address or one phone number');\n}\n\n// Website is optional. If given, it must look like a normal web address.\nif (lead.website) {\n  if (!/^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/\\S*)?$/i.test(lead.website)) {\n    errors.push('website must look like example.com');\n  } else if (!/^https?:\\/\\//i.test(lead.website)) {\n    lead.website = 'https://' + lead.website;\n  }\n}\n\n// Anything wrong? Stop here and say what to fix. Nothing is saved.\n// The chat's model gets a sentence it can act on. The form's page gets just the list.\nif (errors.length > 0) {\n  const problems = errors.join('; ');\n  const error = fromForm ? problems : 'Lead NOT saved. Fix these and call save_lead again: ' + problems;\n  return [{ json: { ok: false, error } }];\n}\n\n// The website name without https:// and www., for example example.com.\n// The next node uses it to find the website check. A dash means no website was given.\nconst website_host = lead.website\n  ? lead.website.replace(/^https?:\\/\\//i, '').replace(/^www\\./i, '').split('/')[0].toLowerCase()\n  : '-';\n\nreturn [{ json: { ok: true, lead, website_host } }];"
       }
     },
     {
@@ -430,35 +431,6 @@
       }
     },
     {
-      "id": "675a3c88-f2f0-47ee-b5b8-86d5541272b7",
-      "name": "Send lead alert",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1760,
-        420
-      ],
-      "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "={{ $('Score lead and write alert').item.json.alert_html }}",
-        "additionalFields": {
-          "appendAttribution": false,
-          "parse_mode": "HTML"
-        }
-      },
-      "credentials": {
-        "telegramApi": {
-          "name": "Telegram Job Bot"
-        }
-      },
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
       "id": "ae85c6af-5b6d-4bc0-91a9-ee8e3cfd6bcd",
       "name": "Return lead saved",
       "type": "n8n-nodes-base.set",
@@ -523,12 +495,12 @@
       "typeVersion": 1,
       "position": [
         -40,
-        380
+        360
       ],
       "parameters": {
         "width": 760,
-        "height": 100,
-        "content": "**How save_lead, book_intro_call and check_website work:** these tools call THIS same workflow. The run starts at the trigger below, and **Which tool?** sends it down the right row. Each row checks the input first, then saves to a data table. Saving happens before any Telegram alert, so a Telegram problem never loses a lead."
+        "height": 120,
+        "content": "**How save_lead, book_intro_call and check_website work:** these tools call THIS same workflow. The run starts at the trigger below, and **Which tool?** sends it down the right row. Each row checks the input first, then saves to a data table. Saving happens before any Slack alert, and the alert is optional: while the two Slack nodes are switched off, or when Slack is down, the lead is still saved and the tool still answers. The **Contact form** webhook is a second door into the save_lead row, for visitors who do not use the chat."
       }
     },
     {
@@ -762,7 +734,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Validate booking\n// Works out which intro call slots are open, then checks what the chat sent.\n// ponytail: there is no real calendar. Slots are fixed times on the next working days and\n// two visitors can pick the same slot. Swap part 1 for a calendar lookup when that matters.\nconst input = $input.first().json;\n\n// ---- 1. Build the list of open slots ----\nconst TIMES = ['10:00', '15:00'];  // call times offered each day\nconst DAYS = 3;                    // how many working days to offer\nconst slots = [];                  // slot codes, for example 2026-12-24 10:00\nconst labels = {};                 // a friendly name for each code, for example Thursday 24 December at 10:00\nlet day = $now.startOf('day');     // today, in the workflow's time zone\nwhile (slots.length < DAYS * TIMES.length) {\n  day = day.plus({ days: 1 });\n  if (day.weekday > 5) continue;   // 6 = Saturday, 7 = Sunday: skip\n  for (const time of TIMES) {\n    const code = day.toFormat('yyyy-MM-dd') + ' ' + time;\n    slots.push(code);\n    labels[code] = day.toFormat('cccc d LLLL') + ' at ' + time;\n  }\n}\nconst zone = $now.zoneName;        // the time zone name, for example Europe/London\n// n8n works out the weekday here, so the model never has to (models get weekdays wrong).\nconst slotHelp = 'Open slots (' + zone + ' time), written as friendly name = slot code: '\n  + slots.map((code) => labels[code] + ' = ' + code).join('; ')\n  + '. Show the visitor only the friendly names. To book, send the slot code exactly as written.';\n\n// ---- 2. Check the input. A visitor typed it, so it is untrusted text. ----\n// asText(): anything that is not text becomes empty; control characters and extra spaces go.\nconst asText = (v) => (typeof v === 'string' ? v.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim() : '');\nconst contact = asText(input.preferred_contact);\nconst slot = asText(input.slot);\n\n// stop(): end here with an answer for the model. Nothing is saved.\nconst stop = (reply) => [{ json: { book: false, reply } }];\n\nif (!contact || contact.length > 120) {\n  return stop({ ok: false, error: 'preferred_contact is required: the same phone or email that was saved with the lead.' });\n}\nif (!slot) {\n  return stop({ ok: true, booked: false, message: 'Nothing booked yet. ' + slotHelp });\n}\n// The slot must be one of OUR slots. Any other text is refused, so nothing odd gets saved.\nif (!slots.includes(slot)) {\n  return stop({ ok: false, error: 'That slot is not available. ' + slotHelp });\n}\n\n// All good: the next nodes write the slot on the lead row and alert Telegram.\nreturn [{ json: { book: true, contact, slot, slot_label: labels[slot], zone } }];"
+        "jsCode": "// Validate booking\n// Works out which intro call slots are open, then checks what the chat sent.\n// ponytail: there is no real calendar. Slots are fixed times on the next working days and\n// two visitors can pick the same slot. Swap part 1 for a calendar lookup when that matters.\nconst input = $input.first().json;\n\n// ---- 1. Build the list of open slots ----\nconst TIMES = ['10:00', '15:00'];  // call times offered each day\nconst DAYS = 3;                    // how many working days to offer\nconst slots = [];                  // slot codes, for example 2026-12-24 10:00\nconst labels = {};                 // a friendly name for each code, for example Thursday 24 December at 10:00\nlet day = $now.startOf('day');     // today, in the workflow's time zone\nwhile (slots.length < DAYS * TIMES.length) {\n  day = day.plus({ days: 1 });\n  if (day.weekday > 5) continue;   // 6 = Saturday, 7 = Sunday: skip\n  for (const time of TIMES) {\n    const code = day.toFormat('yyyy-MM-dd') + ' ' + time;\n    slots.push(code);\n    labels[code] = day.toFormat('cccc d LLLL') + ' at ' + time;\n  }\n}\nconst zone = $now.zoneName;        // the time zone name, for example Europe/London\n// n8n works out the weekday here, so the model never has to (models get weekdays wrong).\nconst slotHelp = 'Open slots (' + zone + ' time), written as friendly name = slot code: '\n  + slots.map((code) => labels[code] + ' = ' + code).join('; ')\n  + '. Show the visitor only the friendly names. To book, send the slot code exactly as written.';\n\n// ---- 2. Check the input. A visitor typed it, so it is untrusted text. ----\n// asText(): anything that is not text becomes empty; control characters and extra spaces go.\nconst asText = (v) => (typeof v === 'string' ? v.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim() : '');\nconst contact = asText(input.preferred_contact);\nconst slot = asText(input.slot);\n\n// stop(): end here with an answer for the model. Nothing is saved.\nconst stop = (reply) => [{ json: { book: false, reply } }];\n\nif (!contact || contact.length > 120) {\n  return stop({ ok: false, error: 'preferred_contact is required: the same phone or email that was saved with the lead.' });\n}\nif (!slot) {\n  return stop({ ok: true, booked: false, message: 'Nothing booked yet. ' + slotHelp });\n}\n// The slot must be one of OUR slots. Any other text is refused, so nothing odd gets saved.\nif (!slots.includes(slot)) {\n  return stop({ ok: false, error: 'That slot is not available. ' + slotHelp });\n}\n\n// All good: the next nodes write the slot on the lead row and send the Slack alert.\nreturn [{ json: { book: true, contact, slot, slot_label: labels[slot], zone } }];"
       }
     },
     {
@@ -884,36 +856,6 @@
         },
         "options": {}
       }
-    },
-    {
-      "id": "2292abfc-5e51-40ad-aec0-cac1a49a444e",
-      "name": "Send booking alert",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1320,
-        680
-      ],
-      "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "={{ ((esc) => '📅 <b>Intro call booked</b>\\n<b>When:</b> ' + esc($('Validate booking').first().json.slot_label) + ' (' + esc($('Validate booking').first().json.zone) + ' time)\\n<b>Lead:</b> ' + esc($json.name) + ', ' + esc($json.business_name) + '\\n<b>Contact:</b> ' + esc($json.preferred_contact))((t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')) }}",
-        "additionalFields": {
-          "appendAttribution": false,
-          "parse_mode": "HTML"
-        }
-      },
-      "credentials": {
-        "telegramApi": {
-          "name": "Telegram Job Bot"
-        }
-      },
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "executeOnce": true
     },
     {
       "id": "b7f609bb-7de8-4455-b2b2-9313801c8878",
@@ -1320,7 +1262,97 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Score lead and write alert\n// Gives the lead a score (hot, warm or cold) so the salesperson knows who to call first,\n// then writes the Telegram alert with the score on top.\n// The score is for the salesperson only. It is never sent back to the chat.\nconst { lead, site_opened } = $input.first().json;\n\n// ---- The scoring rules. Change the numbers here to change how leads are scored. ----\nconst NOT_A_FIT_BELOW = 1000;   // USD per month. Our FAQ says we are usually not a fit below this.\nconst BIG_BUDGET_FROM = 3000;   // USD per month.\nconst HOT_FROM = 3;             // points a lead needs to be hot\n\nconst budget = lead.monthly_ad_budget;\n// Tracking found = the website check saw a Meta pixel, Google Analytics or Tag Manager.\n// (website_findings is our own text, written by the Check website node, never by the visitor.)\nconst tracking_found = /(Meta pixel|Google Analytics|Google Tag Manager): found/.test(lead.website_findings);\n\nlet points = 0;\nconst reasons = [];   // why the lead got its points, in words the salesperson can read\nif (budget >= BIG_BUDGET_FROM) { points += 2; reasons.push('big budget'); }           // 2 points\nelse if (budget >= NOT_A_FIT_BELOW) { points += 1; reasons.push('workable budget'); }  // 1 point\nif (site_opened) { points += 1; reasons.push('website works'); }                       // 1 point\nif (tracking_found) { points += 1; reasons.push('tracking already installed'); }       // 1 point\n\n// Budget comes first: under the minimum a lead is cold, whatever else is true.\nlet score;\nlet why;\nif (budget < NOT_A_FIT_BELOW) { score = 'cold'; why = 'budget under ' + NOT_A_FIT_BELOW + ' USD'; }\nelse if (points >= HOT_FROM) { score = 'hot'; why = reasons.join(', '); }\nelse { score = 'warm'; why = reasons.join(', '); }\nlead.lead_score = score;\n\n// ---- The Telegram message for the salesperson ----\n// esc(): Telegram reads the alert as HTML, so the characters & < > typed by a visitor\n// (or found on their website) are swapped for safe versions. Without this, that text\n// could break or fake the alert.\nconst esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst LABEL = { hot: '🔥 HOT', warm: '🌤 WARM', cold: '🧊 COLD' };\n\nconst alert_html = [\n  '<b>' + LABEL[score] + ' lead</b> (' + why + ')',\n  'New lead from the website chat',\n  '',\n  '<b>Name:</b> ' + esc(lead.name),\n  '<b>Business:</b> ' + esc(lead.business_name),\n  '<b>Website:</b> ' + (lead.website ? esc(lead.website) : 'none given'),\n  '<b>Sells:</b> ' + esc(lead.what_they_sell),\n  '<b>Ad budget:</b> ' + lead.monthly_ad_budget + ' USD / month',\n  '<b>Goal:</b> ' + esc(lead.main_goal),\n  '<b>Contact:</b> ' + esc(lead.preferred_contact),\n  '<b>Site check:</b> ' + esc(lead.website_findings),\n  '',\n  '<i>' + esc(lead.summary) + '</i>',\n].join('\\n');\n\nreturn [{ json: { lead, alert_html } }];"
+        "jsCode": "// Score lead and write alert\n// Gives the lead a score (hot, warm or cold) so the salesperson knows who to call first,\n// then writes the Slack alert with the score on top.\n// The score is for the salesperson only. It is never sent back to the chat.\nconst { lead, site_opened } = $input.first().json;\n\n// ---- The scoring rules. Change the numbers here to change how leads are scored. ----\nconst NOT_A_FIT_BELOW = 1000;   // USD per month. Our FAQ says we are usually not a fit below this.\nconst BIG_BUDGET_FROM = 3000;   // USD per month.\nconst HOT_FROM = 3;             // points a lead needs to be hot\n\nconst budget = lead.monthly_ad_budget;\n// Tracking found = the website check saw a Meta pixel, Google Analytics or Tag Manager.\n// (website_findings is our own text, written by the Check website node, never by the visitor.)\nconst tracking_found = /(Meta pixel|Google Analytics|Google Tag Manager): found/.test(lead.website_findings);\n\nlet points = 0;\nconst reasons = [];   // why the lead got its points, in words the salesperson can read\nif (budget >= BIG_BUDGET_FROM) { points += 2; reasons.push('big budget'); }           // 2 points\nelse if (budget >= NOT_A_FIT_BELOW) { points += 1; reasons.push('workable budget'); }  // 1 point\nif (site_opened) { points += 1; reasons.push('website works'); }                       // 1 point\nif (tracking_found) { points += 1; reasons.push('tracking already installed'); }       // 1 point\n\n// Budget comes first: under the minimum a lead is cold, whatever else is true.\nlet score;\nlet why;\nif (budget < NOT_A_FIT_BELOW) { score = 'cold'; why = 'budget under ' + NOT_A_FIT_BELOW + ' USD'; }\nelse if (points >= HOT_FROM) { score = 'hot'; why = reasons.join(', '); }\nelse { score = 'warm'; why = reasons.join(', '); }\nlead.lead_score = score;\n\n// ---- The Slack message for the sales team ----\n// Slack shows *text* in bold and _text_ in italics.\n// esc(): Slack gives the characters & < > a special meaning. For example <!channel> pings\n// everyone in the channel, and <https://bad.example|Click here> hides where a link goes.\n// So when a visitor typed them (or their website had them), they are swapped for safe\n// versions. Without this, a visitor could ping the whole team or fake a link.\nconst esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst LABEL = { hot: '🔥 HOT', warm: '🌤 WARM', cold: '🧊 COLD' };\n\nconst alert_text = [\n  '*' + LABEL[score] + ' lead* (' + why + ')',\n  'New lead from the website ' + (lead.source === 'form' ? 'contact form' : 'chat'),\n  '',\n  '*Name:* ' + esc(lead.name),\n  '*Business:* ' + esc(lead.business_name),\n  '*Website:* ' + (lead.website ? esc(lead.website) : 'none given'),\n  '*Sells:* ' + esc(lead.what_they_sell),\n  '*Ad budget:* ' + lead.monthly_ad_budget + ' USD / month',\n  '*Goal:* ' + esc(lead.main_goal),\n  '*Contact:* ' + esc(lead.preferred_contact),\n  '*Site check:* ' + esc(lead.website_findings),\n  '',\n  '_' + esc(lead.summary) + '_',\n].join('\\n');\n\nreturn [{ json: { lead, alert_text } }];"
+      }
+    },
+    {
+      "id": "65f150fe-0d34-422f-ad56-e8ffe9f7e1fa",
+      "name": "Contact form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        700
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agency-demo-lead",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "0d3c2b1a-0000-4a6b-9c8d-0000000000a2"
+    },
+    {
+      "id": "b6ca68dc-8ec0-4840-a0ed-deb55c5b4afc",
+      "name": "Send lead alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1760,
+        420
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#new-leads"
+        },
+        "messageType": "text",
+        "text": "={{ $('Score lead and write alert').item.json.alert_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "disabled": true,
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "slackApi": {
+          "name": "Slack alerts"
+        }
+      }
+    },
+    {
+      "id": "271bbf58-95e8-414d-b277-954334a56118",
+      "name": "Send booking alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1320,
+        680
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#new-leads"
+        },
+        "messageType": "text",
+        "text": "={{ ((esc) => '📅 *Intro call booked*\\n*When:* ' + esc($('Validate booking').first().json.slot_label) + ' (' + esc($('Validate booking').first().json.zone) + ' time)\\n*Lead:* ' + esc($json.name) + ', ' + esc($json.business_name) + '\\n*Contact:* ' + esc($json.preferred_contact))((t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "disabled": true,
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "executeOnce": true,
+      "credentials": {
+        "slackApi": {
+          "name": "Slack alerts"
+        }
       }
     }
   ],
@@ -1370,28 +1402,6 @@
         [
           {
             "node": "Return invalid input",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Save lead row": {
-      "main": [
-        [
-          {
-            "node": "Send lead alert",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send lead alert": {
-      "main": [
-        [
-          {
-            "node": "Return lead saved",
             "type": "main",
             "index": 0
           }
@@ -1503,17 +1513,6 @@
         ]
       ]
     },
-    "Send booking alert": {
-      "main": [
-        [
-          {
-            "node": "Return call booked",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "check_website": {
       "ai_tool": [
         [
@@ -1592,6 +1591,50 @@
         [
           {
             "node": "Save lead row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contact form": {
+      "main": [
+        [
+          {
+            "node": "Validate lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead row": {
+      "main": [
+        [
+          {
+            "node": "Send lead alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send lead alert": {
+      "main": [
+        [
+          {
+            "node": "Return lead saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send booking alert": {
+      "main": [
+        [
+          {
+            "node": "Return call booked",
             "type": "main",
             "index": 0
           }
